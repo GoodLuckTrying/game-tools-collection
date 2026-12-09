@@ -1848,6 +1848,10 @@ const template: GameJson = {
       0x0: "Adult",
       0x1: "Child",
     },
+    gamecubeGames: {
+      0: "Ocarina of Time",
+      1: "Master Quest",
+    },
     bombBags: {
       0x0: "-",
       0x1: "Bomb Bag",
