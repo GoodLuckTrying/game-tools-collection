@@ -23,7 +23,7 @@ import {
 import { byteswapDataView, getHeaderShift } from "$lib/utils/common/nintendo64";
 import { SRA_SIZE } from "$lib/utils/common/nintendo64/srm";
 import { round } from "$lib/utils/format";
-import { getItem, updateResources } from "$lib/utils/parser";
+import { getItem } from "$lib/utils/parser";
 import {
   checkValidator,
   getPlatformRegions,
@@ -139,10 +139,10 @@ export function beforeItemsParsing(): void {
       items: [$gameTemplate.items[0]],
     };
 
-    updateResources("gamecubeGames", {
+    $gameTemplate.resources!.gamecubeGames = {
       0: $gameMetas.isMq[0] ? "Master Quest" : "Ocarina of Time",
       1: $gameMetas.isMq[1] ? "Master Quest" : "Ocarina of Time",
-    });
+    };
   }
 }
 
