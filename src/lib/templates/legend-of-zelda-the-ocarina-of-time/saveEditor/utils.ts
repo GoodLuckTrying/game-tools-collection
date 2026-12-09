@@ -1,6 +1,13 @@
 import { get } from "svelte/store";
 
-import { dataViewAlt, gameMetas, gamePlatform, gameRegion } from "$lib/stores";
+import {
+  dataView,
+  dataViewAlt,
+  gameMetas,
+  gamePlatform,
+  gameRegion,
+  gameTemplate,
+} from "$lib/stores";
 import {
   checkNextHiddenFlags,
   getBoolean,
@@ -16,7 +23,7 @@ import {
 import { byteswapDataView, getHeaderShift } from "$lib/utils/common/nintendo64";
 import { SRA_SIZE } from "$lib/utils/common/nintendo64/srm";
 import { round } from "$lib/utils/format";
-import { getItem } from "$lib/utils/parser";
+import { getItem, updateResources } from "$lib/utils/parser";
 import {
   checkValidator,
   getPlatformRegions,
@@ -29,6 +36,7 @@ import {
   ItemBitflagChecked,
   ItemBitflags,
   ItemChecksum,
+  ItemContainer,
   ItemInt,
   ItemString,
   RegionValidator,
@@ -67,21 +75,95 @@ export function beforeInitDataView(
 
   if ($gamePlatform === 1) {
     const validator = [0x5a, 0x45, 0x4c, 0x44, 0x41, 0x0]; // "ZELDA."
+    const validatorMq = [0x5a, 0x45, 0x4c, 0x44, 0x41, 0x58]; // "ZELDAX"
 
     $gameMetas.offset = 0x0;
+    $gameMetas.offsets = [];
+    $gameMetas.isMq = [];
+    $gameMetas.index = 0;
 
-    if (checkValidator(validator, 0x30f0, dataView)) {
-      $gameMetas.offset = 0x6044;
+    // First started game is at 0x30f0, second at 0x3111
+    if (checkValidator(validatorMq, 0x30f0, dataView)) {
+      $gameMetas.offsets.push(0x6044);
+      $gameMetas.isMq.push(true);
+    } else if (checkValidator(validator, 0x30f0, dataView)) {
+      $gameMetas.offsets.push(0x6044);
+      $gameMetas.isMq.push(false);
+    }
+
+    if (checkValidator(validatorMq, 0x3111, dataView)) {
+      $gameMetas.offsets.push(0x12044);
+      $gameMetas.isMq.push(true);
     } else if (checkValidator(validator, 0x3111, dataView)) {
-      $gameMetas.offset = 0x12044;
-    } else {
+      $gameMetas.offsets.push(0x12044);
+      $gameMetas.isMq.push(false);
+    }
+
+    if ($gameMetas.offsets.length === 0) {
       return dataView;
     }
+
+    $gameMetas.offset = $gameMetas.offsets[0];
 
     return extractN64SaveFromGCI(dataView, $gameMetas.offset, SRA_SIZE);
   }
 
   return byteswapDataView(SAVE_FORMAT, dataView, shift);
+}
+
+export function beforeItemsParsing(): void {
+  const $gameMetas = get(gameMetas);
+  const $gamePlatform = get(gamePlatform);
+  const $gameRegion = get(gameRegion);
+  const $gameTemplate = get(gameTemplate);
+
+  if ("id" in $gameTemplate.items[0] && $gameTemplate.items[0].id === "games") {
+    $gameTemplate.items[0] = ($gameTemplate.items[0] as ItemContainer).items[0];
+  }
+
+  if ($gamePlatform === 1 && $gameRegion === 3) {
+    gameRegion.set(0);
+  } else if ($gamePlatform === 1 && $gameRegion === 4) {
+    gameRegion.set(1);
+  }
+
+  if ($gamePlatform === 1 && $gameMetas.offsets && $gameMetas.offsets.length > 1) {
+    $gameTemplate.items[0] = {
+      id: "games",
+      type: "container",
+      instanceType: "tabs",
+      instances: $gameMetas.offsets.length,
+      length: 0x0,
+      onTabChange: "onGameChange(%d)",
+      resource: "gamecubeGames",
+      items: [$gameTemplate.items[0]],
+    };
+
+    updateResources("gamecubeGames", {
+      0: $gameMetas.isMq[0] ? "Master Quest" : "Ocarina of Time",
+      1: $gameMetas.isMq[1] ? "Master Quest" : "Ocarina of Time",
+    });
+  }
+}
+
+export function onGameChange(tabIndex: number): void {
+  const $gameMetas = get(gameMetas);
+  const $dataViewAlt = get(dataViewAlt);
+
+  if (tabIndex === $gameMetas.index) {
+    return;
+  }
+
+  injectN64SaveToGCI($gameMetas.offset, SRA_SIZE);
+
+  $gameMetas.index = tabIndex;
+  $gameMetas.offset = $gameMetas.offsets[tabIndex];
+
+  dataView.set(
+    extractN64SaveFromGCI($dataViewAlt.gci, $gameMetas.offset, SRA_SIZE),
+  );
+
+  onReady();
 }
 
 export function overrideGetRegions(
@@ -100,17 +182,6 @@ export function overrideGetRegions(
   }
 
   return getRegions(dataView, shift);
-}
-
-export function beforeItemsParsing(): void {
-  const $gameRegion = get(gameRegion);
-  const $gamePlatform = get(gamePlatform);
-
-  if ($gamePlatform === 1 && $gameRegion === 3) {
-    gameRegion.set(0);
-  } else if ($gamePlatform === 1 && $gameRegion === 4) {
-    gameRegion.set(1);
-  }
 }
 
 export function overrideParseItem(item: Item): Item {
