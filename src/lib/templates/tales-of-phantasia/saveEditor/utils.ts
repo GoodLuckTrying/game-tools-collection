@@ -1,4 +1,4 @@
-import { copyInt, dataTypeToLength, getInt, setInt } from "$lib/utils/bytes";
+import { copyBytes, dataTypeToLength, getInt, setInt } from "$lib/utils/bytes";
 import { formatChecksum } from "$lib/utils/checksum";
 import {
   customGetRegions,
@@ -7,6 +7,7 @@ import {
   resetState,
   unpackFile,
 } from "$lib/utils/common/playstation";
+import { experienceToLevel } from "$lib/utils/format";
 import { getClosestItem } from "$lib/utils/parser";
 
 import type {
@@ -194,7 +195,7 @@ export function afterSetInt(item: Item): void {
 
     const length = dataTypeToLength(itemInt.dataType);
 
-    copyInt(itemInt.offset, itemInt.offset - shift, length);
+    copyBytes(itemInt.offset, itemInt.offset - shift, length);
   } else if ("id" in item && item.id?.match(/encounters-/)) {
     const itemInt = item as ItemInt;
 
@@ -207,7 +208,7 @@ export function afterSetInt(item: Item): void {
     const spSectionItem = getClosestItem("spcSection", item) as ItemSection;
     const spNameItem = spSectionItem.items[1] as ItemString;
 
-    copyInt(itemString.offset, spNameItem.offset, itemString.length);
+    copyBytes(itemString.offset, spNameItem.offset, itemString.length);
   } else if ("id" in item && item.id === "level") {
     const itemInt = item as ItemInt;
 
@@ -249,14 +250,7 @@ export function afterSetInt(item: Item): void {
     let level = 1;
 
     if (experience < characterLevels[98]) {
-      for (let i = 0; i < characterLevels.length; i += 1) {
-        if (
-          experience >= characterLevels[i] &&
-          (!characterLevels[i + 1] || experience < characterLevels[i + 1])
-        ) {
-          level += i;
-        }
-      }
+      level = experienceToLevel(experience, characterLevels);
     } else {
       level = 99 + Math.floor((experience - characterLevels[98]) / 106920);
     }
@@ -290,7 +284,7 @@ export function afterSetInt(item: Item): void {
     const spSectionItem = getClosestItem("spcSection", item) as ItemSection;
     const spHpItem = spSectionItem.items[index] as ItemInt;
 
-    copyInt(itemInt.offset, spHpItem.offset, 0x2);
+    copyBytes(itemInt.offset, spHpItem.offset, 0x2);
   } else if ("id" in item && item.id?.match(/maxHtp-/)) {
     const itemInt = item as ItemInt;
 
@@ -299,8 +293,8 @@ export function afterSetInt(item: Item): void {
     const spSectionItem = getClosestItem("spcSection", item) as ItemSection;
     const spHpItem = spSectionItem.items[index] as ItemInt;
 
-    copyInt(itemInt.offset + 0x2, spHpItem.offset, 0x2);
-    copyInt(itemInt.offset, spHpItem.offset - 0x2, 0x2);
+    copyBytes(itemInt.offset + 0x2, spHpItem.offset, 0x2);
+    copyBytes(itemInt.offset, spHpItem.offset - 0x2, 0x2);
   }
 }
 

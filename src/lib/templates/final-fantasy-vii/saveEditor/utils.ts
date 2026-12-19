@@ -3,7 +3,7 @@ import { get } from "svelte/store";
 import { dataView, gamePlatform, gameRegion } from "$lib/stores";
 import {
   checkNextHiddenFlags,
-  copyInt,
+  copyBytes,
   extractBit,
   getInt,
   getString,
@@ -18,7 +18,7 @@ import {
   resetState,
   unpackFile,
 } from "$lib/utils/common/playstation";
-import { getObjKey, isInRange } from "$lib/utils/format";
+import { experienceToLevel, getObjKey, isInRange } from "$lib/utils/format";
 import { getItem, updateResources } from "$lib/utils/parser";
 import { checkValidator, getPlatformRegions } from "$lib/utils/validator";
 
@@ -292,14 +292,7 @@ export function overrideGetInt(item: Item): [boolean, number | undefined] {
     let level = 1;
 
     if (materia) {
-      for (let i = 0; i < materia.ap.length; i += 1) {
-        if (
-          ap >= materia.ap[i] &&
-          (!materia.ap[i + 1] || ap < materia.ap[i + 1])
-        ) {
-          level = i + 1;
-        }
-      }
+      level = experienceToLevel(ap, materia.ap);
     }
 
     return [true, level];
@@ -607,7 +600,7 @@ export function afterSetInt(item: Item, flag: ItemBitflag): void {
 
     const length = itemInt.dataType === "uint32" ? 4 : 1;
 
-    copyInt(itemInt.offset, itemInt.offset - shift, length);
+    copyBytes(itemInt.offset, itemInt.offset - shift, length);
   } else if ("id" in item && item.id?.match(/characterName-/)) {
     const [slotIndex] = item.id.splitInt();
 

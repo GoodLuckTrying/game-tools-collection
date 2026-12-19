@@ -17,6 +17,7 @@ import {
   resetState,
   unpackFile,
 } from "$lib/utils/common/playstation2";
+import { experienceToLevel } from "$lib/utils/format";
 import { getItem, updateResources } from "$lib/utils/parser";
 
 import type {
@@ -304,9 +305,9 @@ export function afterSetInt(item: Item): void {
   } else if ("id" in item && item.id?.match(/level-/)) {
     const itemInt = item as ItemInt;
 
-    const [characterIndex] = item.id.splitInt();
+    const [index] = item.id.splitInt();
 
-    const characterCurve = characterLevels[characterIndex];
+    const characterCurve = characterLevels[index];
 
     const level = getInt(itemInt.offset, "uint16");
     const experience = characterCurve[level] || characterCurve[0];
@@ -315,22 +316,13 @@ export function afterSetInt(item: Item): void {
   } else if ("id" in item && item.id?.match(/experience-/)) {
     const itemInt = item as ItemInt;
 
-    const [characterIndex] = item.id.splitInt();
+    const [index] = item.id.splitInt();
 
-    const characterCurve = characterLevels[characterIndex];
+    const characterCurve = characterLevels[index];
 
     const experience = getInt(itemInt.offset, "uint32");
 
-    let level = 1;
-
-    for (let i = 0; i < characterCurve.length; i += 1) {
-      if (
-        experience >= characterCurve[i] &&
-        (!characterCurve[i + 1] || experience < characterCurve[i + 1])
-      ) {
-        level += i;
-      }
-    }
+    const level = experienceToLevel(experience, characterCurve);
 
     setInt(itemInt.offset - 0x8, "uint16", level - 1);
   } else if ("id" in item && item.id === "bagItem") {

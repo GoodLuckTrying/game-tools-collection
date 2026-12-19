@@ -2,6 +2,7 @@ import { get } from "svelte/store";
 
 import { fileName, gameTemplate } from "$lib/stores";
 import { getInt, setInt } from "$lib/utils/bytes";
+import { experienceToLevel } from "$lib/utils/format";
 import { getItem, getResource, updateResources } from "$lib/utils/parser";
 
 import {
@@ -301,9 +302,9 @@ export function afterSetInt(item: Item, flag: ItemBitflag): void {
   if ("id" in item && item.id?.match(/characterLevel-/)) {
     const itemInt = item as ItemInt;
 
-    const [characterIndex] = item.id.splitInt();
+    const [index] = item.id.splitInt();
 
-    const characterCurve = characterLevels[characterIndex];
+    const characterCurve = characterLevels[index];
 
     const level = getInt(itemInt.offset, "uint8");
     const experience = characterCurve[level - 1] || characterCurve[0];
@@ -312,22 +313,13 @@ export function afterSetInt(item: Item, flag: ItemBitflag): void {
   } else if ("id" in item && item.id?.match(/characterExperience-/)) {
     const itemInt = item as ItemInt;
 
-    const [characterIndex] = item.id.splitInt();
+    const [index] = item.id.splitInt();
 
-    const characterCurve = characterLevels[characterIndex];
+    const characterCurve = characterLevels[index];
 
     const experience = getInt(itemInt.offset, "uint32");
 
-    let level = 1;
-
-    for (let i = 0; i < characterCurve.length; i += 1) {
-      if (
-        experience >= characterCurve[i] &&
-        (!characterCurve[i + 1] || experience < characterCurve[i + 1])
-      ) {
-        level += i;
-      }
-    }
+    const level = experienceToLevel(experience, characterCurve);
 
     setInt(itemInt.offset - 0x20, "uint8", level);
   } else if ("id" in item && item.id?.match(/materia-/)) {
@@ -374,14 +366,7 @@ export function afterSetInt(item: Item, flag: ItemBitflag): void {
     let level = 1;
 
     if (materia) {
-      for (let i = 0; i < materia.ap.length; i += 1) {
-        if (
-          ap >= materia.ap[i] &&
-          (!materia.ap[i + 1] || ap < materia.ap[i + 1])
-        ) {
-          level = i + 1;
-        }
-      }
+      level = experienceToLevel(ap, materia.ap);
     }
 
     setInt(itemInt.offset - 0x8, "uint8", level);

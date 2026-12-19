@@ -75,7 +75,7 @@
         <strong>Super Nintendo:</strong> .sav, .srm
       </li>
       <li>
-        <strong>Nintendo 64:</strong> .eep, .fla, .sra, .srm, .n64 (<i
+        <strong>Nintendo 64:</strong> .eep, .fla, .mpk, .sra, .srm, .n64 (<i
           >DexDrive</i
         >)
       </li>
@@ -84,6 +84,9 @@
       </li>
       <li>
         <strong>Dreamcast:</strong> .bin (<i>VMU raw dump</i>), .cdi
+      </li>
+      <li>
+        <strong>Master System:</strong> .ssm, .srm
       </li>
       <li>
         <strong>Mega Drive:</strong> .sav, .srm
